@@ -2,6 +2,7 @@
 
 面向幼儿园大班到一二年级的早教 App：汉字卡片翻页 + 数学启蒙（数字认识、10 以内加减法闯关）。
 
+- 仓库：https://github.com/jiangchuan7521/pre-edu-cards （私有）
 - 当前版本：**v1.0**（versionCode 1，versionName 1.0）
 - 包名：`com.example.educards`
 - 最低系统：Android 8.0（minSdk 26），目标 SDK 35
