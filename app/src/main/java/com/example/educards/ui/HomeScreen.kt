@@ -43,7 +43,7 @@ fun HomeScreen(onHanzi: () -> Unit, onMath: () -> Unit) {
         )
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            SubjectCard("汉字", "📖", "认字 · 组词", Teal, onHanzi, Modifier.weight(1f))
+            SubjectCard("语文", "📖", "识字 · 爬山闯关", Teal, onHanzi, Modifier.weight(1f))
             SubjectCard("数学", "🔢", "数数 · 加减", Orange, onMath, Modifier.weight(1f))
         }
         Spacer(Modifier.weight(1f))

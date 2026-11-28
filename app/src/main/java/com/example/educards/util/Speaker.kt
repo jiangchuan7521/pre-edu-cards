@@ -11,9 +11,11 @@ import androidx.compose.ui.platform.LocalContext
 import java.util.Locale
 
 class Speaker(private val tts: TextToSpeech?) {
-    fun speak(text: String) {
+    fun speak(text: String, pitch: Float = 1f, rate: Float = 1f) {
         val engine = tts ?: return
         runCatching {
+            engine.setPitch(pitch)
+            engine.setSpeechRate(rate)
             engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, text)
         }
     }

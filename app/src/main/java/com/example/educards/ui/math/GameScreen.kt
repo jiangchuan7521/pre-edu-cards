@@ -38,9 +38,12 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.educards.ui.BigButton
+import com.example.educards.ui.CheerCharacters
 import com.example.educards.ui.CorrectGreen
 import com.example.educards.ui.Cream
+import com.example.educards.ui.DancingEmoji
 import com.example.educards.ui.DisplayFamily
+import com.example.educards.ui.Fireworks
 import com.example.educards.ui.Ink
 import com.example.educards.ui.InkSoft
 import com.example.educards.ui.KidsTopBar
@@ -48,6 +51,7 @@ import com.example.educards.ui.Orange
 import com.example.educards.ui.Teal
 import com.example.educards.ui.TealDeep
 import com.example.educards.ui.WrongRed
+import com.example.educards.util.Speaker
 import com.example.educards.util.rememberSpeaker
 import kotlinx.coroutines.delay
 import kotlin.random.Random
@@ -106,6 +110,7 @@ fun GameScreen(op: Op, onBack: () -> Unit) {
         Celebration(
             correct = firstTry,
             total = questions.size,
+            speaker = speaker,
             onAgain = { round += 1 },
             onBack = onBack
         )
@@ -297,37 +302,88 @@ private fun Options(
 }
 
 @Composable
-private fun Celebration(correct: Int, total: Int, onAgain: () -> Unit, onBack: () -> Unit) {
+private fun Celebration(
+    correct: Int,
+    total: Int,
+    speaker: Speaker,
+    onAgain: () -> Unit,
+    onBack: () -> Unit
+) {
+    val perfect = correct >= total
+    val cheer = remember(perfect) { if (perfect) CheerCharacters.random() else null }
+    LaunchedEffect(perfect) {
+        cheer?.let {
+            speaker.speak(
+                "${it.name}说：你真厉害，恭喜你全做对了！",
+                pitch = it.pitch,
+                rate = 0.95f
+            )
+        }
+    }
     val stars = when {
         correct >= 9 -> 3
         correct >= 6 -> 2
         else -> 1
     }
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Cream)
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
     ) {
-        Text("🎉", fontSize = 72.sp)
-        Spacer(Modifier.height(4.dp))
-        Text("太棒了！", fontFamily = DisplayFamily, fontSize = 48.sp, color = Ink)
-        Text(
-            "第一次就答对 $correct / $total 题",
-            style = MaterialTheme.typography.bodyLarge,
-            color = InkSoft
-        )
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(3) { i ->
-                Text(if (i < stars) "⭐" else "☆", fontSize = 44.sp)
-            }
+        if (perfect) {
+            Fireworks(Modifier.fillMaxSize())
         }
-        Spacer(Modifier.height(44.dp))
-        BigButton("再玩一次", Orange) { onAgain() }
-        Spacer(Modifier.height(14.dp))
-        BigButton("返回", Teal) { onBack() }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            if (perfect && cheer != null) {
+                DancingEmoji(cheer.emoji, fontSize = 82.sp)
+                Spacer(Modifier.height(8.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color.White.copy(alpha = 0.92f))
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "“你真厉害，恭喜你全做对了！”",
+                        fontSize = 21.sp,
+                        color = TealDeep,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        "—— ${cheer.name} 为你喝彩",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = InkSoft
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+            } else {
+                Text("🎉", fontSize = 72.sp)
+                Spacer(Modifier.height(4.dp))
+            }
+            Text("太棒了！", fontFamily = DisplayFamily, fontSize = 48.sp, color = Ink)
+            Text(
+                "第一次就答对 $correct / $total 题",
+                style = MaterialTheme.typography.bodyLarge,
+                color = InkSoft
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                repeat(3) { i ->
+                    Text(if (i < stars) "⭐" else "☆", fontSize = 44.sp)
+                }
+            }
+            Spacer(Modifier.height(44.dp))
+            BigButton("再玩一次", Orange) { onAgain() }
+            Spacer(Modifier.height(14.dp))
+            BigButton("返回", Teal) { onBack() }
+        }
     }
 }
