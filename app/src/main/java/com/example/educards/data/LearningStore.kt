@@ -102,6 +102,58 @@ class LearningStore(context: Context) {
         List(arr.length()) { arr.getString(it) }
     }.getOrDefault(emptyList())
 
+    /** 每个台阶（全局第 N 阶）学过的字，用于历史回顾。 */
+    fun stepChars(): Map<Int, List<String>> {
+        val raw = prefs.getString(KEY_STEP_CHARS, null) ?: return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val map = mutableMapOf<Int, List<String>>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val arr = obj.getJSONArray(key)
+                map[key.toInt()] = List(arr.length()) { arr.getString(it) }
+            }
+            map
+        }.getOrDefault(emptyMap())
+    }
+
+    fun saveStepChars(step: Int, chars: List<String>) {
+        if (step <= 0 || chars.isEmpty()) return
+        val obj = runCatching { JSONObject(prefs.getString(KEY_STEP_CHARS, "{}") ?: "{}") }
+            .getOrDefault(JSONObject())
+        obj.put(step.toString(), JSONArray(chars))
+        prefs.edit().putString(KEY_STEP_CHARS, obj.toString()).apply()
+    }
+
+    /**
+     * 旧版本没保存每步的卡片：按小考时间把学过的字聚成场次（间隔超过 5 分钟算新的一场，
+     * 同一场里的字 lastSeen 很接近），把最近的场次按顺序落到最新的台阶上。
+     * 已存在真实记录时不做任何事。
+     */
+    fun ensureStepCharsHistory(totalSteps: Int) {
+        if (totalSteps <= 0 || stepChars().isNotEmpty()) return
+        val learned = stats().filterValues { it.learned }
+            .entries
+            .sortedBy { it.value.lastSeen }
+            .map { it.key to it.value.lastSeen }
+        if (learned.isEmpty()) return
+        val groups = mutableListOf<MutableList<String>>()
+        var lastTs = 0L
+        for ((char, ts) in learned) {
+            if (groups.isEmpty() || ts - lastTs > SESSION_GAP_MS) groups.add(mutableListOf())
+            groups.last() += char
+            lastTs = ts
+        }
+        val recent = if (groups.size > totalSteps) groups.takeLast(totalSteps) else groups
+        val start = totalSteps - recent.size + 1
+        val obj = JSONObject()
+        recent.forEachIndexed { i, chars ->
+            obj.put((start + i).toString(), JSONArray(chars.take(SESSION_SIZE)))
+        }
+        prefs.edit().putString(KEY_STEP_CHARS, obj.toString()).apply()
+    }
+
     fun savePending(chars: List<String>) {
         prefs.edit().putString(KEY_PENDING, JSONArray(chars).toString()).apply()
     }
@@ -174,5 +226,7 @@ class LearningStore(context: Context) {
         private const val KEY_STEPS = "steps"
         private const val KEY_REWARDS = "rewards"
         private const val KEY_PENDING = "pending"
+        private const val KEY_STEP_CHARS = "step_chars"
+        private const val SESSION_GAP_MS = 5 * 60 * 1000L
     }
 }

@@ -108,7 +108,7 @@ fun HanziScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun HanziCard(item: HanziItem, color: Color, speaker: Speaker) {
+internal fun HanziCard(item: HanziItem, color: Color, speaker: Speaker) {
     var flipped by rememberSaveable(item.char) { mutableStateOf(false) }
     val rotation by animateFloatAsState(
         targetValue = if (flipped) 180f else 0f,

@@ -104,7 +104,7 @@ fun ExamScreen(onBack: () -> Unit, onDone: () -> Unit, onSummit: (Int) -> Unit) 
     fun advance() {
         if (index + 1 >= items.size) {
             if (outcome == null) {
-                outcome = buildOutcome(store, correctChars, items.size)
+                outcome = buildOutcome(store, correctChars, items.size, items.map { it.char })
                 store.clearPending()
             }
         } else {
@@ -551,8 +551,14 @@ private fun speechMatches(spoken: String, item: HanziItem): Boolean {
     return HanziItems.any { it.pinyin == item.pinyin && it.char != item.char && spoken.contains(it.char) }
 }
 
-private fun buildOutcome(store: LearningStore, correctChars: Int, totalChars: Int): ExamOutcome {
+private fun buildOutcome(
+    store: LearningStore,
+    correctChars: Int,
+    totalChars: Int,
+    chars: List<String>
+): ExamOutcome {
     val newTotal = store.addStep().coerceAtMost(TotalSteps)
+    store.saveStepChars(newTotal, chars)
     val summitIndex = Mountains.indices.firstOrNull { cumulativeEnd(it) == newTotal }
     val finishedAll = newTotal >= TotalSteps
     val completed = locate((newTotal - 1).coerceIn(0, TotalSteps))

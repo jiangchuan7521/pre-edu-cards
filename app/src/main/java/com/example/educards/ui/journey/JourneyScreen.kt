@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +22,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,10 +32,13 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.educards.data.LearningStore
+import com.example.educards.ui.ArrowButton
 import com.example.educards.ui.BigButton
 import com.example.educards.ui.Cream
 import com.example.educards.ui.EduCardColors
@@ -57,9 +64,13 @@ import com.example.educards.ui.Ink
 import com.example.educards.ui.InkSoft
 import com.example.educards.ui.KidsTopBar
 import com.example.educards.ui.Orange
+import com.example.educards.ui.PagerDots
 import com.example.educards.ui.Teal
+import com.example.educards.ui.hanzi.HanziCard
 import com.example.educards.ui.hanzi.HanziItems
+import com.example.educards.util.rememberSpeaker
 import kotlin.math.sin
+import kotlinx.coroutines.launch
 
 @Composable
 fun JourneyScreen(onBack: () -> Unit, onLearn: () -> Unit, onBrowse: () -> Unit) {
@@ -73,6 +84,10 @@ fun JourneyScreen(onBack: () -> Unit, onLearn: () -> Unit, onBrowse: () -> Unit)
     val masteredCount = stats.values.count { it.mastered }
     val rewardCount = store.rewards()
     val sessionSize = remember(totalSteps) { store.planChars().size }
+    val stepHistory = remember(totalSteps) {
+        store.ensureStepCharsHistory(totalSteps)
+        store.stepChars()
+    }
 
     fun reachedStepsOf(index: Int): Int {
         val mountainSteps = Mountains[index].steps
@@ -85,6 +100,14 @@ fun JourneyScreen(onBack: () -> Unit, onLearn: () -> Unit, onBrowse: () -> Unit)
     var confirmMountain by rememberSaveable { mutableIntStateOf(-1) }
     var confirmStep by rememberSaveable { mutableIntStateOf(0) }
     val reviewing = reviewMountain >= 0
+    val scrollState = rememberScrollState()
+    val reviewGlobalStep =
+        if (reviewing && reviewStep > 0) cumulativeEnd(reviewMountain - 1) + reviewStep else 0
+    val reviewChars = stepHistory[reviewGlobalStep].orEmpty()
+
+    LaunchedEffect(reviewMountain, reviewStep) {
+        if (reviewing) scrollState.scrollTo(0)
+    }
 
     BackHandler(enabled = confirmMountain >= 0) { confirmMountain = -1 }
     BackHandler(enabled = pickerOpen) { pickerOpen = false }
@@ -107,7 +130,7 @@ fun JourneyScreen(onBack: () -> Unit, onLearn: () -> Unit, onBrowse: () -> Unit)
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
         ) {
             MountainsOverview(loc, totalSteps)
             Row(
@@ -138,6 +161,9 @@ fun JourneyScreen(onBack: () -> Unit, onLearn: () -> Unit, onBrowse: () -> Unit)
                     index = reviewMountain,
                     step = reviewStep
                 )
+                key(reviewMountain, reviewStep) {
+                    ReviewCardsSection(step = reviewStep, chars = reviewChars)
+                }
                 MountainPath(
                     mountain = Mountains[reviewMountain],
                     stepsDone = reviewStep,
@@ -295,6 +321,94 @@ private fun ReviewMountainCard(mountain: Mountain, index: Int, step: Int) {
             "走过的脚印、小动物和奖励都还在，慢慢看看再回去",
             style = MaterialTheme.typography.bodySmall,
             color = InkSoft
+        )
+    }
+}
+
+@Composable
+private fun ReviewCardsSection(step: Int, chars: List<String>) {
+    if (step <= 0) {
+        Text(
+            "这里还是山脚，往上走上一个台阶就能看到学过的卡片啦",
+            style = MaterialTheme.typography.bodySmall,
+            color = InkSoft,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+        )
+        return
+    }
+    val items = remember(chars) {
+        val byChar = HanziItems.associateBy { it.char }
+        chars.mapNotNull { byChar[it] }
+    }
+    if (items.isEmpty()) {
+        Text(
+            "这一步的卡片没有留下来，先看看山路上的脚印吧",
+            style = MaterialTheme.typography.bodySmall,
+            color = InkSoft,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+        )
+        return
+    }
+    val speaker = rememberSpeaker()
+    val pager = rememberPagerState(pageCount = { items.size })
+    val scope = rememberCoroutineScope()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "第 $step 台阶学过的字",
+                style = MaterialTheme.typography.titleMedium,
+                color = Ink
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                "${pager.currentPage + 1} / ${items.size}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = InkSoft
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(392.dp),
+            contentPadding = PaddingValues(horizontal = 4.dp),
+            pageSpacing = 12.dp
+        ) { page ->
+            HanziCard(
+                item = items[page],
+                color = EduCardColors[page % EduCardColors.size],
+                speaker = speaker
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ArrowButton("◀", enabled = pager.currentPage > 0) {
+                scope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
+            }
+            PagerDots(
+                count = items.size,
+                current = pager.currentPage,
+                modifier = Modifier.weight(1f)
+            )
+            ArrowButton("▶", enabled = pager.currentPage < items.size - 1) {
+                scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+            }
+        }
+        Text(
+            "点卡片翻面看组词，点词语跟读",
+            style = MaterialTheme.typography.bodySmall,
+            color = InkSoft,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
         )
     }
 }
