@@ -16,8 +16,10 @@ data class CharStat(
 
 class LearningStore(context: Context) {
 
-    private val prefs =
-        context.applicationContext.getSharedPreferences("learning_progress", Context.MODE_PRIVATE)
+    private val prefs = context.applicationContext.getSharedPreferences(
+        "learning_progress_${AccountStore.scope(context)}",
+        Context.MODE_PRIVATE
+    )
 
     fun stats(): Map<String, CharStat> {
         val map = mutableMapOf<String, CharStat>()

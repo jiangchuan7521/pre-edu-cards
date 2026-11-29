@@ -12,8 +12,18 @@ import java.util.Locale
 
 class Speaker(private val tts: TextToSpeech?) {
     fun speak(text: String, pitch: Float = 1f, rate: Float = 1f) {
+        speakIn(Locale.SIMPLIFIED_CHINESE, text, pitch, rate)
+    }
+
+    /** 英语单词与例句朗读。 */
+    fun speakEnglish(text: String, rate: Float = 0.9f) {
+        speakIn(Locale.US, text, 1f, rate)
+    }
+
+    private fun speakIn(locale: Locale, text: String, pitch: Float, rate: Float) {
         val engine = tts ?: return
         runCatching {
+            engine.language = locale
             engine.setPitch(pitch)
             engine.setSpeechRate(rate)
             engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, text)
